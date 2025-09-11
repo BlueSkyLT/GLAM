@@ -126,7 +126,7 @@ class MMDTrainer:
 
                 K_temp = K_Z.detach()
                 eps_matrix = torch.randn_like(K_Z)*torch.median(torch.abs(K_temp))*1e-4
-                eigenvalues, U_Z = torch.symeig(K_Z+eps_matrix,eigenvectors=True)
+                eigenvalues, U_Z = torch.linalg.eigh(K_Z + eps_matrix, UPLO='L')
 
                 #removed smallest 2/3 eigenvalues due to numerical instability
                 no_of_eigens = len(eigenvalues)
@@ -194,7 +194,7 @@ class MMDTrainer:
             if self.nystrom == "LLSVM":
                 
                 K_Z = self.compute_mmd_gram_matrix(landmark_embeddings).to(self.device)
-                eigenvalues, U_Z = torch.symeig(K_Z, eigenvectors=True)
+                eigenvalues, U_Z = torch.linalg.eigh(K_Z, UPLO='L')
 
                 #removed smallest 2/3 eigenvalues due to numerical instability
                 no_of_eigens = len(eigenvalues)
