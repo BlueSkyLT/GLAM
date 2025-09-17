@@ -19,7 +19,8 @@ from trainers import MMDTrainer, MeanTrainer
 def run_experiment(
     data = "saved", data_seed=1213, inlier_cls=0, down_rate=0.05, use_node_attr=False, use_node_labels=True,
     alpha=1.0, beta=0.0, epochs=150, model_seed=0, landmark_seed=100, num_layers=1, landmark_set_size=4,
-    device=0, aggregation="MMD", nystrom="LLSVM", bias=False, hidden_dim=64, lr=0.1, weight_decay=1e-5, batch = 64, kernel_batch=64
+    device=0, aggregation="MMD", nystrom="LLSVM", bias=False, hidden_dim=64, lr=0.1, weight_decay=1e-5, 
+    batch = 64, kernel_batch=64, hypergraph_mode=False
     ):
 
     device = torch.device("cuda:" + str(device)) if torch.cuda.is_available() else torch.device("cpu")
@@ -40,7 +41,7 @@ def run_experiment(
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(model_seed)
 
-    model = GIN(nfeat = num_features, nhid=hidden_dim, nlayer=num_layers, bias=bias)
+    model = GIN(nfeat = num_features, nhid=hidden_dim, nlayer=num_layers, bias=bias, hypergraph_mode=hypergraph_mode)
     optimizer = optim.SGD(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     if aggregation=="MMD":
@@ -158,6 +159,9 @@ parser.add_argument('--model_seed', type=int, default=0,
 parser.add_argument('--landmark_set_size', type=int, default=4, 
                     help='Landmark set size (default: 4)')
 
+parser.add_argument('--hypergraph', action="store_true",
+                                    help='Use hypergraph mode for star-expanded bipartite graphs.')
+
 args = parser.parse_args()
 
 lrs = [args.lr]
@@ -218,7 +222,8 @@ for lr in lrs:
                             hidden_dim=args.hidden_dim,
                             lr=lr,  # HYPERPARAMETER
                             weight_decay=weight_decay,  # HYPERPARAMETER
-                            batch=args.batch
+                            batch=args.batch,
+                            hypergraph_mode=args.hypergraph
                         )
                         
 if args.use_config:
