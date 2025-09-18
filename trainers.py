@@ -1,7 +1,7 @@
 #trainers.py
 
 import torch
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score, accuracy_score, f1_score
 from torch_scatter import scatter as sctr
 
 
@@ -229,10 +229,17 @@ class MMDTrainer:
             labels = torch.cat([batch.y for batch in test_loader])
             dists = torch.cat(dists_list)
             
+            # Calculate threshold for binary classification (using median as threshold)
+            threshold = torch.median(dists)
+            predictions = (dists > threshold).int()
+            
+            # Calculate metrics
             ap = average_precision_score(labels, dists)
             roc_auc = roc_auc_score(labels, dists)
+            accuracy = accuracy_score(labels, predictions)
+            f1 = f1_score(labels, predictions)
 
-            return ap, roc_auc, dists, labels
+            return ap, roc_auc, accuracy, f1, dists, labels
 
 class MeanTrainer:
     
@@ -311,7 +318,14 @@ class MeanTrainer:
             labels = torch.cat([batch.y for batch in test_loader])
             dists = torch.cat(dists_list)
 
+            # Calculate threshold for binary classification (using median as threshold)
+            threshold = torch.median(dists)
+            predictions = (dists > threshold).int()
+            
+            # Calculate metrics
             ap = average_precision_score(labels, dists)
             roc_auc = roc_auc_score(labels, dists)
+            accuracy = accuracy_score(labels, predictions)
+            f1 = f1_score(labels, predictions)
 
-            return ap, roc_auc, dists, labels
+            return ap, roc_auc, accuracy, f1, dists, labels

@@ -72,9 +72,9 @@ def run_experiment(
         print("Epoch %3d" % (epoch), end="\t")
         svdd_loss = trainer.train(train_loader=train_loader)
         print("SVDD loss: %f" % (svdd_loss), end="\t")
-        ap, roc_auc, dists, labels = trainer.test(test_loader=test_loader)
+        ap, roc_auc, accuracy, f1, dists, labels = trainer.test(test_loader=test_loader)
         #print("AP: %f" % ap, end="\t")
-        print("ROC-AUC: %f" % roc_auc)
+        print("ROC-AUC: %f, Acc: %f, F1: %f" % (roc_auc, accuracy, f1))
 
         
         TEMP = SimpleNamespace()
@@ -83,16 +83,18 @@ def run_experiment(
         TEMP.labels = labels
         TEMP.ap = ap
         TEMP.roc_auc = roc_auc
+        TEMP.accuracy = accuracy
+        TEMP.f1 = f1
         TEMP.svdd_loss = svdd_loss
 
-        epochinfo.append(TEMP)  
+        epochinfo.append(TEMP)
 
 
 
     best_svdd_idx = np.argmin([e.svdd_loss for e in epochinfo[1:]])+1
     
-    print("      Min SVDD, at epoch %d, AP: %.2f, ROC-AUC: %.2f" % (best_svdd_idx, epochinfo[best_svdd_idx].ap, epochinfo[best_svdd_idx].roc_auc))
-    print("    At the end, at epoch %d, AP: %.2f, ROC-AUC: %.2f" % (args.epochs, epochinfo[-1].ap, epochinfo[-1].roc_auc))
+    print("      Min SVDD, at epoch %d, AP: %.2f, ROC-AUC: %.2f, Acc: %.2f, F1: %.2f" % (best_svdd_idx, epochinfo[best_svdd_idx].ap, epochinfo[best_svdd_idx].roc_auc, epochinfo[best_svdd_idx].accuracy, epochinfo[best_svdd_idx].f1))
+    print("    At the end, at epoch %d, AP: %.2f, ROC-AUC: %.2f, Acc: %.2f, F1: %.2f" % (args.epochs, epochinfo[-1].ap, epochinfo[-1].roc_auc, epochinfo[-1].accuracy, epochinfo[-1].f1))
 
     important_epoch_info = {}
     important_epoch_info['svdd'] = epochinfo[best_svdd_idx]

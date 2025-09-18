@@ -10,6 +10,7 @@ from torch_geometric.utils import degree
 from pathlib import Path
 import math
 import pickle
+import json
 
 from utils import load_synthetic_data
 
@@ -93,11 +94,51 @@ class DownsamplingFilter(object):
                     keep = False
         return keep
 
+def load_spyder_data(data_name, data_seed=1213):
+    """Load SPYDER dataset from converted files."""
+    
+    # Look for the dataset in the parent directory
+    spyder_path = Path("../spyder_data") / data_name
+    if not spyder_path.exists():
+        # Try current directory
+        spyder_path = Path(data_name)
+    
+    if not spyder_path.exists():
+        raise FileNotFoundError(f"SPYDER dataset not found: {data_name}")
+    
+    # Load metadata
+    with open(spyder_path / "metadata.json", 'r') as f:
+        metadata = json.load(f)
+    
+    # Load splits
+    with open(spyder_path / "splits.json", 'r') as f:
+        splits = json.load(f)
+    
+    # Load all graphs
+    data_dir = spyder_path / "raw"
+    all_data = []
+    for i in range(metadata['num_graphs']):
+        data = torch.load(data_dir / f"data_{i}.pt", weights_only=False)
+        all_data.append(data)
+    
+    # Split according to the predefined splits
+    train_dataset = [all_data[i] for i in splits['train']]
+    test_dataset = [all_data[i] for i in splits['test']]
+    
+    print(f"Loaded SPYDER dataset: {data_name}")
+    print(f"Total graphs: {len(all_data)}, Train: {len(train_dataset)}, Test: {len(test_dataset)}")
+    
+    return train_dataset, test_dataset
+
 def load_data(data_name, down_class=0, down_rate=1, use_node_labels=True, use_node_attr=False, dense=False, ignore_edge_weight=True, seed=1213, save_indices_to_disk=True):
     
     np.random.seed(seed)
     newcoin = np.random.default_rng(seed)
     torch.manual_seed(seed)
+    
+    # Check if this is a SPYDER dataset
+    if data_name.startswith('spyder_'):
+        return load_spyder_data(data_name, seed)
     
     if os.path.exists(DATA_PATH + "/" + data_name + "_" + str(seed) + ".pkl"):
         with open(DATA_PATH + "/" + data_name + "_" + str(seed) + ".pkl", 'rb') as f:

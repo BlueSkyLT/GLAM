@@ -34,7 +34,7 @@ python main.py --data=spyder_clique --use_node_attr --ignore_node_labels
 
 # With custom parameters
 python main.py --data=spyder_clique --use_node_attr --ignore_node_labels \
-    --lr=0.001 --epochs=150 --aggregation=MMD
+    --lr=0.05 --epochs=50 --aggregation=MMD
 ```
 
 ## Conversion Script Options
@@ -75,8 +75,8 @@ Once converted, use GLAM with these recommended settings for SPYDER:
 - `--ignore_node_labels`: Don't use node labels (we only have graph-level labels)
 
 ### Training Parameters
-- `--lr`: Learning rate (try 0.001 or 0.01)
-- `--epochs`: Number of training epochs (default: 150)
+- `--lr`: Learning rate (default: 0.05)
+- `--epochs`: Number of training epochs (default: 50)
 - `--aggregation`: Aggregation method (`MMD` or `Mean`)
 - `--hidden_dim`: Hidden dimension size (default: 64)
 - `--num_layers`: Number of GIN layers (default: 1)
@@ -90,11 +90,11 @@ python main.py --data=<dataset_name> --use_node_attr --ignore_node_labels
 
 # With MMD aggregation (recommended for anomaly detection)
 python main.py --data=<dataset_name> --use_node_attr --ignore_node_labels \
-    --aggregation=MMD --lr=0.001
+    --aggregation=MMD --lr=0.05
 
 # With Mean aggregation
 python main.py --data=<dataset_name> --use_node_attr --ignore_node_labels \
-    --aggregation=Mean --lr=0.001
+    --aggregation=Mean --lr=0.05
 
 # Longer training with larger model
 python main.py --data=<dataset_name> --use_node_attr --ignore_node_labels \
