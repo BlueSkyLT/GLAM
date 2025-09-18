@@ -3,11 +3,11 @@ SPYDER Dataset - Converted to TUDataset Format
 Dataset Information:
 - Total graphs: 420
 - Total nodes: 20580
-- Total edges: 205758
+- Total edges: 372288
 - Normal graphs (label 0): 210
 - Anomalous graphs (label 1): 210
 - Node features: 160 (40 time bins × 4 event types)
-- Graph construction method: knn
+- Graph construction method: threshold
 
 Files:
 - SPYDER_A.txt: Edge list (adjacency matrix)
