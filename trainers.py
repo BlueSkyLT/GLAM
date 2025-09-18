@@ -1,7 +1,7 @@
 #trainers.py
 
 import torch
-from sklearn.metrics import average_precision_score, roc_auc_score, accuracy_score, f1_score
+from sklearn.metrics import average_precision_score, roc_auc_score
 from torch_scatter import scatter as sctr
 
 
@@ -231,16 +231,8 @@ class MMDTrainer:
             
             ap = average_precision_score(labels, dists)
             roc_auc = roc_auc_score(labels, dists)
-            
-            # For accuracy and F1, we need to threshold the distances
-            # Use median as threshold (or could use 0.5 quantile of distances)
-            threshold = torch.median(dists).item()
-            predictions = (dists > threshold).int()
-            
-            accuracy = accuracy_score(labels, predictions)
-            f1 = f1_score(labels, predictions, zero_division=0)
 
-            return ap, roc_auc, accuracy, f1, dists, labels
+            return ap, roc_auc, dists, labels
 
 class MeanTrainer:
     
@@ -321,13 +313,5 @@ class MeanTrainer:
 
             ap = average_precision_score(labels, dists)
             roc_auc = roc_auc_score(labels, dists)
-            
-            # For accuracy and F1, we need to threshold the distances
-            # Use median as threshold (or could use 0.5 quantile of distances)
-            threshold = torch.median(dists).item()
-            predictions = (dists > threshold).int()
-            
-            accuracy = accuracy_score(labels, predictions)
-            f1 = f1_score(labels, predictions, zero_division=0)
 
-            return ap, roc_auc, accuracy, f1, dists, labels
+            return ap, roc_auc, dists, labels

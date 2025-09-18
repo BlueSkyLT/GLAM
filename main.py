@@ -19,8 +19,7 @@ from trainers import MMDTrainer, MeanTrainer
 def run_experiment(
     data = "saved", data_seed=1213, inlier_cls=0, down_rate=0.05, use_node_attr=False, use_node_labels=True,
     alpha=1.0, beta=0.0, epochs=150, model_seed=0, landmark_seed=100, num_layers=1, landmark_set_size=4,
-    device=0, aggregation="MMD", nystrom="LLSVM", bias=False, hidden_dim=64, lr=0.1, weight_decay=1e-5, 
-    batch = 64, kernel_batch=64, hypergraph_mode=False
+    device=0, aggregation="MMD", nystrom="LLSVM", bias=False, hidden_dim=64, lr=0.1, weight_decay=1e-5, batch = 64, kernel_batch=64
     ):
 
     device = torch.device("cuda:" + str(device)) if torch.cuda.is_available() else torch.device("cpu")
@@ -41,7 +40,7 @@ def run_experiment(
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(model_seed)
 
-    model = GIN(nfeat = num_features, nhid=hidden_dim, nlayer=num_layers, bias=bias, hypergraph_mode=hypergraph_mode)
+    model = GIN(nfeat = num_features, nhid=hidden_dim, nlayer=num_layers, bias=bias)
     optimizer = optim.SGD(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     if aggregation=="MMD":
@@ -73,11 +72,9 @@ def run_experiment(
         print("Epoch %3d" % (epoch), end="\t")
         svdd_loss = trainer.train(train_loader=train_loader)
         print("SVDD loss: %f" % (svdd_loss), end="\t")
-        ap, roc_auc, accuracy, f1, dists, labels = trainer.test(test_loader=test_loader)
+        ap, roc_auc, dists, labels = trainer.test(test_loader=test_loader)
         #print("AP: %f" % ap, end="\t")
-        print("ROC-AUC: %f" % roc_auc, end="\t")
-        print("Acc: %f" % accuracy, end="\t")
-        print("F1: %f" % f1)
+        print("ROC-AUC: %f" % roc_auc)
 
         
         TEMP = SimpleNamespace()
@@ -86,8 +83,6 @@ def run_experiment(
         TEMP.labels = labels
         TEMP.ap = ap
         TEMP.roc_auc = roc_auc
-        TEMP.accuracy = accuracy
-        TEMP.f1 = f1
         TEMP.svdd_loss = svdd_loss
 
         epochinfo.append(TEMP)  
@@ -96,11 +91,8 @@ def run_experiment(
 
     best_svdd_idx = np.argmin([e.svdd_loss for e in epochinfo[1:]])+1
     
-    print("      Min SVDD, at epoch %d, AP: %.2f, ROC-AUC: %.2f, Acc: %.2f, F1: %.2f" % 
-          (best_svdd_idx, epochinfo[best_svdd_idx].ap, epochinfo[best_svdd_idx].roc_auc, 
-           epochinfo[best_svdd_idx].accuracy, epochinfo[best_svdd_idx].f1))
-    print("    At the end, at epoch %d, AP: %.2f, ROC-AUC: %.2f, Acc: %.2f, F1: %.2f" % 
-          (args.epochs, epochinfo[-1].ap, epochinfo[-1].roc_auc, epochinfo[-1].accuracy, epochinfo[-1].f1))
+    print("      Min SVDD, at epoch %d, AP: %.2f, ROC-AUC: %.2f" % (best_svdd_idx, epochinfo[best_svdd_idx].ap, epochinfo[best_svdd_idx].roc_auc))
+    print("    At the end, at epoch %d, AP: %.2f, ROC-AUC: %.2f" % (args.epochs, epochinfo[-1].ap, epochinfo[-1].roc_auc))
 
     important_epoch_info = {}
     important_epoch_info['svdd'] = epochinfo[best_svdd_idx]
@@ -158,9 +150,6 @@ parser.add_argument('--model_seed', type=int, default=0,
                     help='Model seed (default: 0)')
 parser.add_argument('--landmark_set_size', type=int, default=4, 
                     help='Landmark set size (default: 4)')
-
-parser.add_argument('--hypergraph', action="store_true",
-                                    help='Use hypergraph mode for star-expanded bipartite graphs.')
 
 args = parser.parse_args()
 
@@ -222,8 +211,7 @@ for lr in lrs:
                             hidden_dim=args.hidden_dim,
                             lr=lr,  # HYPERPARAMETER
                             weight_decay=weight_decay,  # HYPERPARAMETER
-                            batch=args.batch,
-                            hypergraph_mode=args.hypergraph
+                            batch=args.batch
                         )
                         
 if args.use_config:

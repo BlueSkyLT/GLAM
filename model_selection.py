@@ -161,23 +161,9 @@ def compute_model_selection(filenames, non_seed_indices, idx_list):
                     min_svdd_model = model
                     min_svdd = model.svdd_loss
 
-        # Check if we have accuracy and F1 metrics (newer models)
-        has_accuracy = hasattr(list(D.values())[0][idx], 'accuracy')
-        has_f1 = hasattr(list(D.values())[0][idx], 'f1')
-        
-        if has_accuracy and has_f1:
-            all_accuracies = [D[k][idx].accuracy for k in D.keys()]
-            all_f1s = [D[k][idx].f1 for k in D.keys()]
-            print("\tAverage: AP=%.2f +- %.2f, ROC-AUC=%.2f +- %.2f, Acc=%.2f +- %.2f, F1=%.2f +- %.2f" % 
-                  (np.mean(all_aps), np.std(all_aps), np.mean(all_roc_aucs), np.std(all_roc_aucs),
-                   np.mean(all_accuracies), np.std(all_accuracies), np.mean(all_f1s), np.std(all_f1s)))
-            if idx != 'default':
-                print("\tAt Min SVDD: AP=%.2f, ROC-AUC=%.2f, Acc=%.2f, F1=%.2f" % 
-                      (min_svdd_model.ap, min_svdd_model.roc_auc, min_svdd_model.accuracy, min_svdd_model.f1))
-        else:
-            print("\tAverage: AP=%.2f +- %.2f, ROC-AUC=%.2f +- %.2f" % (np.mean(all_aps), np.std(all_aps), np.mean(all_roc_aucs), np.std(all_roc_aucs)))
-            if idx != 'default':
-                print("\tAt Min SVDD: AP=%.2f, ROC-AUC=%.2f" % (min_svdd_model.ap, min_svdd_model.roc_auc))
+        print("\tAverage: AP=%.2f +- %.2f, ROC-AUC=%.2f += %.2f" % (np.mean(all_aps), np.std(all_aps), np.mean(all_roc_aucs), np.std(all_roc_aucs)))
+        if idx != 'default':
+            print("\tAt Min SVDD: AP=%.2f, ROC-AUC=%.2f" % (min_svdd_model.ap, min_svdd_model.roc_auc))
         
         
         rel = reliability_scores(D, narrow=False, measure="spearman", aggregation="median", preprocess="none", idx=idx, non_seed_indices=non_seed_indices)
