@@ -1,19 +1,10 @@
 # SPYDER Dataset Integration with GLAM
 
-This document provides complete instructions for converting your SPYDER time-series dataset to work with the GLAM (Graph-Level Anomaly Detection) algorithm, including support for new dataset formats, hypergraph representations, and enhanced evaluation metrics.
+This document provides complete instructions for converting your SPYDER time-series dataset to work with the GLAM (Graph-Level Anomaly Detection) algorithm.
 
 ## Overview
 
-The SPYDER dataset contains time-series communication data organized in two formats:
-
-### New Format (dataset_0916)
-- **train/ folder**: Normal communication patterns (training data)
-- **test/PRE/ folder**: Normal communication patterns (positive test samples)  
-- **test/POST/ folder**: Anomalous communication patterns (negative test samples)
-- **Consolidated format**: Each day has one `run_xxx_all_events.csv` file
-- **40 time bins per day**: Each CSV contains message counts across 40 time bins
-
-### Legacy Format (dataset_210_runs)
+The SPYDER dataset contains time-series communication data organized as:
 - **PRE folder**: Normal communication patterns (training data)
 - **POST folder**: Anomalous communication patterns (detection data)
 - **4 event types per day**: Each day has 4 CSV files representing different message types
@@ -21,10 +12,9 @@ The SPYDER dataset contains time-series communication data organized in two form
 
 The conversion transforms this time-series data into graph format suitable for GLAM:
 - Each day becomes a separate graph
-- Each person/node has 40 features (new format) or 160 features (legacy format: 40 time bins × 4 event types)
-- Graph structure can be created using various methods including bipartite person-community mappings
+- Each person/node has 160 features (40 time bins × 4 event types)
+- Graph structure is created using k-nearest neighbors based on feature similarity
 - Normal days get label 0, anomalous days get label 1
-- Balanced test set with equal positive and negative samples
 
 ## Prerequisites
 
@@ -33,65 +23,42 @@ Install required dependencies:
 pip install torch torch-geometric pandas scikit-learn matplotlib
 ```
 
-For full GLAM training functionality, also install (optional):
+For full GLAM training functionality, also install:
 ```bash
 pip install torch-scatter torch-sparse torch-cluster
 ```
 
 ## Quick Start
 
-### Basic Conversion (New Format)
+### 1. Convert SPYDER Data to GLAM Format
+
 ```bash
+# Convert with default settings (k-nearest neighbors graph construction)
+python convert_spyder_to_tu_format.py
+
+# Or specify custom parameters
 python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
+    --input data/spyder_data/dataset_210_runs/rvek \
     --output downloads/SPYDER/raw \
-    --method knn
+    --graph_method knn \
+    --k 5
 ```
 
-### Original Bipartite Graph Construction
-```bash
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_BIPARTITE/raw \
-    --method original \
-    --bipartite-matrix data/spyder_data/bipartite_matrix_pre.csv
-```
-
-### Star-Expanded Hypergraph
-```bash
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_HYPERGRAPH/raw \
-    --method original \
-    --bipartite-matrix data/spyder_data/bipartite_matrix_pre.csv \
-    --star-expanded
-```
-
-### Legacy Format Support
-```bash
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_210_runs \
-    --output downloads/SPYDER_LEGACY/raw \
-    --method knn \
-    --old-format
-```
-
-### Test Dataset Loading
+### 2. Test Dataset Loading
 
 ```bash
 python test_spyder_dataset.py
 ```
 
-### Train GLAM Model
+### 3. Train GLAM Model
 
 ```bash
-# Basic training with new metrics
+# Basic training
+python main.py --data=SPYDER --use_node_attr --ignore_node_labels
+
+# With custom parameters
 python main.py --data=SPYDER --use_node_attr --ignore_node_labels \
     --lr=0.001 --epochs=150 --aggregation=MMD
-
-# With hypergraph mode (requires star-expanded dataset)
-python main.py --data=SPYDER_HYPERGRAPH --use_node_attr --ignore_node_labels \
-    --lr=0.001 --epochs=150 --aggregation=MMD --hypergraph
 ```
 
 ## Conversion Script Options
@@ -99,166 +66,117 @@ python main.py --data=SPYDER_HYPERGRAPH --use_node_attr --ignore_node_labels \
 The `convert_spyder_to_tu_format.py` script supports several options:
 
 ### Input/Output Options
-- `--input`: Path to SPYDER dataset folder
-- `--output`: Output path for TUDataset format files
+- `--input, -i`: Path to spyder dataset folder (default: `data/spyder_data/dataset_210_runs/rvek`)
+- `--output, -o`: Output path for converted files (default: `downloads/SPYDER/raw`)
 
 ### Graph Construction Methods
-- `--method`: Graph construction method
-  - `knn`: K-nearest neighbors based on feature similarity (default)
-  - `threshold`: Threshold-based similarity connections
-  - `complete`: Fully connected graph
-  - `original`: Use bipartite person-community mapping from CSV
+- `--graph_method, -m`: Method for creating graph structure
+  - `knn`: k-nearest neighbors (recommended)
+  - `threshold`: Similarity threshold-based connections
+  - `complete`: Fully connected graphs
 - `--k`: Number of neighbors for KNN method (default: 5)
 - `--threshold`: Similarity threshold for threshold method (default: 0.1)
 
-### Bipartite and Hypergraph Options
-- `--bipartite-matrix`: Path to bipartite matrix CSV file (required for 'original' method)
-- `--star-expanded`: Create star-expanded hypergraph representation
-- `--old-format`: Use legacy PRE/POST format instead of new dataset_0916
-
 ### Examples
 
-#### Feature-based Graph Construction
 ```bash
-# K-nearest neighbors (k=10)
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_KNN/raw \
-    --method knn --k 10
+# Use threshold-based graph construction
+python convert_spyder_to_tu_format.py --graph_method threshold --threshold 0.2
 
-# Threshold-based connections
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_THRESH/raw \
-    --method threshold --threshold 0.05
-```
+# Use more neighbors in KNN
+python convert_spyder_to_tu_format.py --graph_method knn --k 10
 
-#### Bipartite Graph Construction
-```bash
-# Standard bipartite (persons connected if they share communities)
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_BIPARTITE/raw \
-    --method original \
-    --bipartite-matrix data/spyder_data/bipartite_matrix_pre.csv
-
-# Star-expanded hypergraph (persons + community hypernodes)
-python convert_spyder_to_tu_format.py \
-    --input data/spyder_data/dataset_0916 \
-    --output downloads/SPYDER_HYPERGRAPH/raw \
-    --method original \
-    --bipartite-matrix data/spyder_data/bipartite_matrix_pre.csv \
-    --star-expanded
+# Convert to custom output directory
+python convert_spyder_to_tu_format.py --output my_custom_output/SPYDER/raw
 ```
 
 ## GLAM Training Options
 
-### Enhanced Evaluation Metrics
-The updated GLAM now reports four metrics:
-- **ROC-AUC**: Area under the ROC curve
-- **Average Precision (AP)**: Area under the precision-recall curve  
-- **Accuracy**: Classification accuracy using distance-based thresholding
-- **F1-Score**: Harmonic mean of precision and recall
+Once converted, use GLAM with these recommended settings for SPYDER:
 
-### Dataset Types and Training
+### Essential Parameters
+- `--data=SPYDER`: Use the converted SPYDER dataset
+- `--use_node_attr`: Use node attributes (the 160-dimensional time-series features)
+- `--ignore_node_labels`: Don't use node labels (we only have graph-level labels)
 
-#### Standard Graph Training
+### Training Parameters
+- `--lr`: Learning rate (try 0.001 or 0.01)
+- `--epochs`: Number of training epochs (default: 150)
+- `--aggregation`: Aggregation method (`MMD` or `Mean`)
+- `--hidden_dim`: Hidden dimension size (default: 64)
+- `--num_layers`: Number of GIN layers (default: 1)
+
+### Example Training Commands
+
 ```bash
-# Basic anomaly detection with new metrics
-python main.py --data=SPYDER --use_node_attr --ignore_node_labels \
-    --lr=0.001 --epochs=150
+# Basic anomaly detection
+python main.py --data=SPYDER --use_node_attr --ignore_node_labels
 
 # With MMD aggregation (recommended for anomaly detection)
 python main.py --data=SPYDER --use_node_attr --ignore_node_labels \
-    --aggregation=MMD --lr=0.001 --epochs=150
+    --aggregation=MMD --lr=0.001
 
 # With Mean aggregation
 python main.py --data=SPYDER --use_node_attr --ignore_node_labels \
-    --aggregation=Mean --lr=0.001 --epochs=150
+    --aggregation=Mean --lr=0.001
+
+# Longer training with larger model
+python main.py --data=SPYDER --use_node_attr --ignore_node_labels \
+    --lr=0.001 --epochs=300 --hidden_dim=128 --num_layers=2
 ```
-
-#### Bipartite Graph Training
-```bash
-# Train on bipartite graphs (persons connected via shared communities)
-python main.py --data=SPYDER_BIPARTITE --use_node_attr --ignore_node_labels \
-    --aggregation=MMD --lr=0.001 --epochs=150
-```
-
-#### Hypergraph Training
-```bash
-# Train with hypergraph GNN on star-expanded representation
-python main.py --data=SPYDER_HYPERGRAPH --use_node_attr --ignore_node_labels \
-    --aggregation=MMD --lr=0.001 --epochs=150 --hypergraph
-
-# Longer training with larger model for hypergraphs
-python main.py --data=SPYDER_HYPERGRAPH --use_node_attr --ignore_node_labels \
-    --aggregation=MMD --lr=0.001 --epochs=300 --hidden_dim=128 --layers=3 --hypergraph
-```
-
-### Key Training Parameters
-- `--data`: Dataset name (SPYDER, SPYDER_BIPARTITE, SPYDER_HYPERGRAPH, etc.)
-- `--use_node_attr`: Use continuous node features (required for SPYDER datasets)
-- `--ignore_node_labels`: Don't use discrete node labels (recommended for SPYDER)
-- `--aggregation`: Graph-level aggregation method (MMD or Mean)
-- `--hypergraph`: Enable hypergraph GNN mode (only for star-expanded datasets)
-- `--lr`: Learning rate (0.001 works well for SPYDER)
-- `--epochs`: Number of training epochs
-- `--hidden_dim`: Hidden layer dimension
-- `--layers`: Number of GNN layers
 
 ## Dataset Statistics
 
-The new dataset format (dataset_0916) provides:
-- **210 graphs total** (179 normal + 31 anomalous) 
-- **Balanced test set**: Equal positive and negative samples in test split
+After conversion, your SPYDER dataset will have:
+- **420 graphs total** (210 normal + 210 anomalous)
 - **~49 nodes per graph on average** (varies by day)
-- **40 features per node** (new format) or **160 features per node** (legacy format)
+- **160 features per node** (40 time bins × 4 event types)
 - **Binary labels**: 0 = normal, 1 = anomalous
-
-### Dataset Distribution
-- **Training**: Normal graphs from train/ folder
-- **Test Positive**: Normal graphs from test/PRE/ folder  
-- **Test Negative**: Anomalous graphs from test/POST/ folder
-
-### Graph Types by Construction Method
-- **KNN/Threshold**: Feature-similarity based connections
-- **Bipartite**: Persons connected if they share communities
-- **Star-Expanded**: Persons + community hypernodes with bipartite connections
 
 ## Output Files
 
 The conversion creates these files in TUDataset format:
 - `SPYDER_A.txt`: Edge list (graph connectivity)
 - `SPYDER_graph_indicator.txt`: Graph membership for each node
-- `SPYDER_graph_labels.txt`: Binary labels for each graph (0=normal, 1=anomalous)
-- `SPYDER_node_attributes.txt`: Node features (40 or 160 dimensions per node)
+- `SPYDER_graph_labels.txt`: Binary labels for each graph
+- `SPYDER_node_attributes.txt`: 160-dimensional node features
 - `README.txt`: Dataset information
 
-## Hypergraph Message Passing
+## Troubleshooting
 
-For star-expanded hypergraphs, the system implements specialized message passing:
+### Common Issues
 
-### V→E (Person to Community)
-1. Person nodes send messages to their connected community hypernodes
-2. Community hypernodes aggregate messages from all connected persons
-3. Allows modeling of community-level patterns
+1. **Import errors**: Make sure all dependencies are installed
+2. **Memory issues**: The dataset is large; ensure sufficient RAM
+3. **Graph construction too slow**: Try reducing `--k` parameter or use `threshold` method
 
-### E→V (Community to Person)  
-1. Community hypernodes send messages back to connected person nodes
-2. Person nodes aggregate messages from all communities they belong to
-3. Enables person-level predictions informed by community context
+### Performance Tips
 
-### Two-Stage Processing
-Each hypergraph GNN layer performs both V→E and E→V message passing sequentially, allowing rich information flow between the person and community levels of the hypergraph.
+1. **Graph construction**: 
+   - `knn` with k=5 is usually optimal
+   - `threshold` can be faster for large datasets
+   - `complete` creates dense graphs (slower training)
 
-## Model Selection
+2. **Training**:
+   - Start with `--lr=0.001` and `--aggregation=MMD`
+   - Use `--epochs=150` initially, increase if needed
+   - Monitor train/test split: should have normal examples in training, mixed in testing
 
-After training, use GLAM's model selection tools with the new metrics:
+### Validation
+
+Run the test script to verify everything works:
 ```bash
-python model_selection.py --data=SPYDER --aggregation=MMD
+python test_spyder_dataset.py
 ```
 
-The model selection now reports accuracy and F1-score in addition to ROC-AUC and Average Precision.
+Expected output:
+```
+✓ Features: 160
+✓ Train size: 111
+✓ Test size: 107
+✓ SPYDER dataset loaded successfully with GLAM!
+✓ All tests passed!
+```
 
 ## Advanced Usage
 
@@ -273,74 +191,27 @@ The current conversion uses raw time-bin counts. You could modify `load_day_data
 - Add derived features (e.g., total activity, peak times)
 - Use different aggregation methods
 
-### Bipartite Matrix Format
+### Model Selection
 
-The bipartite matrix CSV should have:
-- First column: Community IDs (h0, h1, h2, ...)
-- Remaining columns: Person IDs (p0, p1, p2, ...)
-- Cell values: 1 if person belongs to community, 0 otherwise
-
-Example:
-```csv
-,p0,p1,p2,p3,p4
-h0,1,0,0,1,0
-h1,0,0,1,0,0
-h2,0,0,0,0,1
-```
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Import errors**: Make sure all dependencies are installed
-2. **Memory issues**: The dataset is large; ensure sufficient RAM  
-3. **Graph construction too slow**: Try reducing `--k` parameter or use `threshold` method
-4. **Hypergraph errors**: Ensure star-expanded dataset and `--hypergraph` flag are used together
-
-### Performance Tips
-
-1. **Graph construction**: 
-   - `knn` with k=5 is usually optimal for feature-based graphs
-   - `original` method uses domain knowledge for better performance
-   - `star-expanded` works best with hypergraph GNN mode
-
-2. **Training**:
-   - Start with `--lr=0.001` and `--aggregation=MMD`
-   - Use `--epochs=150` initially, increase if needed
-   - Monitor all four metrics: ROC-AUC, AP, Accuracy, F1-score
-
-### Validation
-
-Run the test script to verify everything works:
+After training, use GLAM's model selection tools:
 ```bash
-python test_spyder_dataset.py
-```
-
-Expected output with new format:
-```
-✓ Features: 40
-✓ Train size: 179  
-✓ Test size: 31
-✓ SPYDER dataset loaded successfully with GLAM!
-✓ All tests passed!
+python model_selection.py --data=SPYDER --aggregation=MMD
 ```
 
 ## Comparison with Original Datasets
 
 SPYDER dataset characteristics vs. GLAM's standard datasets:
 
-| Dataset | Graphs | Avg Nodes | Features | Task | Graph Type |
-|---------|--------|-----------|----------|------|------------|
-| PROTEINS | 1113 | 39.1 | 3 | Classification | Standard |
-| COLLAB | 5000 | 74.5 | 0 | Classification | Standard |
-| **SPYDER (New)** | **210** | **~49** | **40** | **Anomaly Detection** | **Feature/Bipartite/Hypergraph** |
+| Dataset | Graphs | Avg Nodes | Features | Task |
+|---------|--------|-----------|----------|------|
+| PROTEINS | 1113 | 39.1 | 3 | Classification |
+| COLLAB | 5000 | 74.5 | 0 | Classification |
+| **SPYDER** | **420** | **~49** | **160** | **Anomaly Detection** |
 
 SPYDER is unique in that it:
-- Has rich node features (40-dim or 160-dim time-series)
+- Has rich node features (160-dim time-series)
 - Is designed for anomaly detection (not classification)
 - Has temporal structure encoded in features
-- Has balanced test set with positive/negative samples
-- Supports multiple graph construction methods including hypergraphs
-- Provides comprehensive evaluation with 4 metrics (ROC-AUC, AP, Accuracy, F1)
+- Has balanced normal/anomalous split
 
-This makes it an excellent testbed for graph-level anomaly detection methods and hypergraph neural networks!
+This makes it an excellent testbed for graph-level anomaly detection methods!
